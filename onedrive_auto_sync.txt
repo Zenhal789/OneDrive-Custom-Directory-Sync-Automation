@@ -1,0 +1,38 @@
+# Paths
+$Source = "D:\Folder"
+$Target = "C:\OneDrive\Folder"
+
+# Create target folder if it doesn't exist
+if (-not (Test-Path $Target)) {
+    New-Item -ItemType Directory -Path $Target
+}
+
+# Function to copy new/changed files
+function Sync-Files {
+    robocopy $Source $Target /MIR /R:2 /W:2
+}
+
+# Initial sync
+Sync-Files
+
+# Watch for changes
+$FileWatcher = New-Object System.IO.FileSystemWatcher
+$FileWatcher.Path = $Source
+$FileWatcher.IncludeSubdirectories = $true
+$FileWatcher.EnableRaisingEvents = $true
+
+# Define action on change
+$Action = {
+    Start-Sleep -Milliseconds 500
+    Sync-Files
+    Write-Host "Synced changes from $($Event.SourceEventArgs.FullPath)"
+}
+
+# Register events for create, change, delete, rename
+Register-ObjectEvent $FileWatcher Created -Action $Action
+Register-ObjectEvent $FileWatcher Changed -Action $Action
+Register-ObjectEvent $FileWatcher Deleted -Action $Action
+Register-ObjectEvent $FileWatcher Renamed -Action $Action
+
+Write-Host "Monitoring $Source. Press Ctrl+C to stop."
+while ($true) { Start-Sleep -Seconds 1 }
